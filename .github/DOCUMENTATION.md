@@ -18,6 +18,23 @@ func main() {
 }
 ```
 
+## MaskComments()
+
+Use this function when a JSON decoder's error offsets need to refer to the
+original JSONC file. It returns a copy with comment bytes replaced by spaces
+and preserves tabs and line endings, including those inside comments.
+
+```go
+func MaskComments(data []byte) []byte
+```
+
+```go
+err := json.Unmarshal(jsonc.MaskComments(data), &config)
+if syntaxErr, ok := err.(*json.SyntaxError); ok {
+  fmt.Printf("invalid JSON at byte %d of the input\n", syntaxErr.Offset)
+}
+```
+
 ## ReadFromFile()
 
 Reads jsonc file and returns JSONC and JSON encodings.
