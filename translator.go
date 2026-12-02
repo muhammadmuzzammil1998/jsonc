@@ -22,6 +22,56 @@
 
 package jsonc
 
+import "bytes"
+
+// MaskComments returns a copy of data with each comment byte replaced by a
+// space, preserving tabs and line endings so JSON decoder offsets refer to data.
+func MaskComments(data []byte) []byte {
+	masked := make([]byte, len(data))
+	copy(masked, data)
+	inString := false
+	for i := 0; i < len(data); i++ {
+		ch := data[i]
+		if inString && ch == '\\' {
+			i++ // Skip the escaped byte, including an escaped quote.
+			continue
+		}
+		if ch == '"' {
+			inString = !inString
+			continue
+		}
+		if inString || (ch != '/' && ch != '#') {
+			continue
+		}
+
+		end := len(data)
+		switch {
+		case ch == '#' || bytes.HasPrefix(data[i:], []byte("//")):
+			if newline := bytes.IndexAny(data[i:], "\r\n"); newline >= 0 {
+				end = i + newline
+			}
+		case bytes.HasPrefix(data[i:], []byte("/*")):
+			closing := bytes.Index(data[i+2:], []byte("*/"))
+			if closing < 0 {
+				return masked // Keep the opening slash for the decoder's error.
+			}
+			end = i + 2 + closing + 2
+		default:
+			continue
+		}
+
+		for j := i; j < end; j++ {
+			switch data[j] {
+			case '\t', '\r', '\n':
+			default:
+				masked[j] = ' '
+			}
+		}
+		i = end - 1
+	}
+	return masked
+}
+
 const (
 	ESCAPE   = 92
 	QUOTE    = 34
